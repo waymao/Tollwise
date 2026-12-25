@@ -11,7 +11,7 @@ it('round-trips polylines', () => { const p: LatLon[] = [[40.7357, -74.1724], [4
 describe('route search', () => {
   it.each(TRIPS)('%s to %s is a real time and toll trade-off', async (a, b) => {
     const o = await routes(P[a], P[b]); expect(o.length).toBeGreaterThan(1);
-    for (let i = 1; i < o.length; i++) { expect(o[i].seconds).toBeGreaterThanOrEqual(o[i - 1].seconds); expect(o[i].receipt.cents).toBeLessThan(o[i - 1].receipt.cents); }
+    for (let i = 1; i < o.length; i++) { expect(o[i].seconds).toBeGreaterThanOrEqual(o[i - 1].seconds); const low = Math.min(...o.slice(0, i).map(x => x.receipt.cents)); if (o[i].receipt.cents >= low) expect(o.some((x, k) => k < i && Math.abs(x.receipt.cents - o[i].receipt.cents) <= 25 && o[i].seconds <= x.seconds + 300), 'a toss-up with a quicker drive').toBe(true); }
     expect(new Set(o.map(x => x.name)).size).toBe(o.length);
     for (const x of o) {
       const s = decode(x.shape), far = (p: LatLon, q: LatLon) => Math.hypot(p[0] - q[0], (p[1] - q[1]) * .76) * 111;
@@ -26,6 +26,11 @@ describe('route search', () => {
       const o = await routes(P[a], P[b]), { reach, low } = (engine as any).last, clock = engine.planner.clock(NOON, NY, { crzPaidToday: false });
       for (const v of VOT) { const [best] = engine.planner.best(reach, low, v, clock); expect(Math.min(...o.map(x => x.receipt.cents + x.seconds / 36 * v)), `${a} to ${b} at $${v}`).toBeLessThan(best.cents + best.time / 360 * v + 5); }
     }
+  });
+  it('offers toll-free US-1 instead of the Turnpike, and both tunnels when they are a toss-up', async () => {
+    const o = await routes([40.3431, -74.6551], P.midtown), pike = o.find(x => x.receipt.items.some(i => i.agency === 'njta')), free = o.filter(x => x.receipt.items.every(i => i.agency !== 'njta') && x.receipt.items.some(i => i.agency === 'panynj'));
+    expect(pike!.receipt.cents - free[0].receipt.cents).toBeGreaterThan(900); expect(free[0].seconds - pike!.seconds).toBeLessThan(900);
+    expect(new Set(free.flatMap(x => x.receipt.items.filter(i => i.agency === 'panynj').map(i => i.label)))).toEqual(new Set(['Lincoln Tunnel', 'Holland Tunnel']));
   });
   it('stays free when both ends are inside the congestion zone', async () => { expect((await routes([40.7514, -73.995], [40.7233, -74.0003])).at(-1)!.receipt.cents).toBe(0); });
   it('handles two places on the same street', async () => { const [o] = await routes([40.7575, -73.9857], [40.7580, -73.9854]); expect(o.miles).toBeLessThan(1); expect(o.steps.length).toBeGreaterThan(1); });

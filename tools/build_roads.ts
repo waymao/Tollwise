@@ -7,11 +7,13 @@ import { SIGNAL, turnAngle, turnSeconds } from '../engine/turns.ts';
 import { crossings, isTolled, tollCells, zoneEntry, pointInZone } from '../shared/tolls.ts';
 import type { LatLon } from '../shared/types.ts';
 import { findCarriers } from './roads/reach.ts';
+import { useLimits } from './roads/speeds.ts';
 import { load } from './roads/tiles.ts';
 
 const [src = 'valhalla/tiles/valhalla_tiles', dst = 'web/public/roads'] = process.argv.slice(2), t0 = Date.now();
 const log = (s: string) => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(6)}s  ${s}`);
 const { g, tiles } = load(src), N = g.n, E = g.e; log(`${E} drivable edges read`);
+const wait = useLimits(g);
 const KM = 110.54, kx = (la: number) => 111.32 * Math.cos(la * Math.PI / 180);
 
 // ------------------------------------------------------------ which roads to keep
@@ -79,7 +81,7 @@ function build(use: Uint8Array, unit: number, slack: number, order: (u: number) 
   }
   const m = chains.length, U = () => new Uint32Array(m), B = () => new Uint8Array(m), names = new Map([['', 0]]), signs = new Map([['', 0]]), idx = (t: Map<string, number>, s: string) => t.get(s) ?? (t.set(s, t.size), t.size - 1);
   const r: Roads = { unit, nodes: ids.length, lat: Int32Array.from(ids, u => Math.round(g.lat[u] * unit)), lon: Int32Array.from(ids, u => Math.round(g.lon[u] * unit)), flags: Uint8Array.from(ids, u => (g.signal[u] ? 1 : 0) | (g.roads[u] > 2 ? 2 : 0) | (n2[u] < 0 ? 4 : 0)), core: new Int32Array(0), gid: new Uint32Array(0), count: m, a: U(), b: U(), dirs: B(), tab: U(), tba: U(), len: U(), kind: B(), arms: B(), headA: B(), headB: B(), maskA: B(), maskB: B(), name: U(), signAB: U(), signBA: U(), shape: new Uint32Array(m + 1), blob: new Uint8Array(0), names: [], signs: [], bans: new Uint32Array(0) };
-  const time = (list: number[]) => { let s = 0; list.forEach((e, i) => { s += g.len[e] * 3.6 / g.speed[e]; if (i) { const x = g.from[e], p = list[i - 1]; s += (g.signal[x] ? SIGNAL / 10 : 0) + (g.roads[x] > 2 ? turnSeconds(turnAngle(g.headE[p], g.headS[e])) : 0); } }); return Math.max(1, Math.round(s * 10)); };
+  const time = (list: number[]) => { let s = 0; list.forEach((e, i) => { s += g.len[e] * 3.6 / g.speed[e] + wait[e]; if (i) { const x = g.from[e], p = list[i - 1]; s += (g.signal[x] ? SIGNAL / 10 : 0) + (g.roads[x] > 2 ? turnSeconds(turnAngle(g.headE[p], g.headS[e])) : 0); } }); return Math.max(1, Math.round(s * 10)); };
   const sign = (e: number) => { if (!g.sign[e]) return 0; const s = tiles[g.tile[e]].signOf(g.sign[e] - 1), t = [s.exit.slice(0, 1), s.onto.slice(0, 2), s.toward.slice(0, 2)].map(x => x.join('/')); return t.some(Boolean) ? idx(signs, t.join('|')) : 0; };
   const w = new Writer(), lengths: number[] = [];
   chains.forEach(({ list, back }, i) => {

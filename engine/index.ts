@@ -1,5 +1,5 @@
 import { encode } from '../shared/polyline.ts';
-import { priceRoute, type Meets } from '../shared/tolls.ts';
+import { POINTS, priceRoute, type Meets } from '../shared/tolls.ts';
 import type { LatLon, RouteOption, RouteResponse, Tag, TollOptions } from '../shared/types.ts';
 import { Reader, readRoads, type Roads } from './codec.ts';
 import { INF, Net, type Snap, type Sweep } from './net.ts';
@@ -69,8 +69,16 @@ export class Engine {
     // Near misses: the best drive that skips each toll the best drives pay, and each agency's tolls altogether.
     const gates = planner.links.map(l => new Set([...l.hits.map(h => h.gate.startsWith('mta.rfk') ? 'mta.rfk' : h.gate), ...l.hits.map(h => h.gate.split(/[.:]/)[0]), ...(l.zone ? ['zone'] : [])]));
     for (const [p, v] of [...picks]) for (const g of new Set(p.links.flatMap(l => [...gates[l]]))) solve(Math.min(100, Math.max(5, v)), 0, Uint8Array.from(gates, s => (s.has(g) ? 1 : 0)));
-    const best = frontier([...found.values()], 9).map(p => this.draw(p, r)).map(d => { const receipt = priceRoute(d.meets, departMs, tag, opt); return { ...d, receipt, name: nameOf(d.roads, receipt.items), weight: weigh(receipt.items) }; });
-    const options: RouteOption[] = tellApart(frontier(best).map(({ weight: _, ...o }) => o));
+    const all = [...found.values()], priced = (p: Plan & Offer) => { const d = this.draw(p, r), receipt = priceRoute(d.meets, departMs, tag, opt); return { ...d, receipt, name: nameOf(d.roads, receipt.items), weight: weigh(receipt.items) }; };
+    const shown = frontier(frontier(all, 9).map(priced));
+    // Without live traffic a minute or two is a toss-up, so also show the best drive over a different crossing for about the same time and toll.
+    const crossing = (p: Plan) => [...new Set(p.links.flatMap(l => planner.links[l].points.filter(g => ['mta', 'panynj'].includes(POINTS[g].agency))))].sort().join(), near = (a: Offer, b: Offer) => Math.abs(a.weight - b.weight) <= 25;
+    const listed = shown.map(o => ({ over: crossing(found.get(o.id === 'free' ? '' : o.id.replaceAll('-', ','))!), weight: o.weight, seconds: o.seconds }));
+    for (const o of [...listed]) {
+      const twin = all.filter(p => crossing(p) && near(p, o) && p.seconds >= o.seconds && p.seconds <= o.seconds + Math.min(300, Math.max(120, o.seconds * .05)) && !listed.some(x => x.over === crossing(p) && near(p, x))).sort((a, b) => a.seconds - b.seconds)[0];
+      if (twin) { listed.push({ over: crossing(twin), weight: twin.weight, seconds: twin.seconds }); shown.push(priced(twin)); }
+    }
+    const options: RouteOption[] = tellApart(shown.sort((a, b) => a.seconds - b.seconds).map(({ weight: _, ...o }) => o));
     return { options, ms: Math.round(performance.now() - t0) };
   }
   /** Roads between two toll links, in order. */

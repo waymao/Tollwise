@@ -11,7 +11,7 @@ export const shared = {
 export interface Graph {
   n: number; e: number;
   lat: Float64Array; lon: Float64Array; signal: Uint8Array; roads: Uint8Array; level: Uint8Array;
-  from: Uint32Array; to: Uint32Array; len: Uint32Array; speed: Uint8Array; cls: Uint8Array; use: Uint8Array; round: Uint8Array;
+  from: Uint32Array; to: Uint32Array; len: Uint32Array; speed: Uint8Array; /** posted limit in km/h, 0 when unknown */ limit: Uint8Array; cls: Uint8Array; use: Uint8Array; round: Uint8Array;
   headS: Uint8Array; headE: Uint8Array; armS: Uint8Array; armE: Uint8Array; mask: Uint8Array;
   /** where to find the edge's name and shape */ tile: Uint16Array; info: Uint32Array; fwd: Uint8Array; sign: Uint32Array;
   /** forbidden sequences of edges, as [from, ...via, to] */ banned: number[][];
@@ -81,7 +81,7 @@ export function load(root: string): { g: Graph; tiles: Tile[] } {
     if ((hi6 >>> 28) & 1 || !(b[o + 24] & 1) || !KEEP.has(use) || (hi2 >>> 30) & 1 || ((hi3 >>> 25) & 7) === 7) continue;
     pick[at] = 1; edgeId[at] = count++;
   }
-  const g: Graph = { n: N, e: count, lat: shared.f64(N), lon: shared.f64(N), signal: shared.u8(N), roads: shared.u8(N), level: shared.u8(N), from: shared.u32(count), to: shared.u32(count), len: shared.u32(count), speed: shared.u8(count), cls: shared.u8(count), use: shared.u8(count), round: shared.u8(count), headS: shared.u8(count), headE: shared.u8(count), armS: shared.u8(count), armE: shared.u8(count), mask: shared.u8(count), tile: shared.u16(count), info: shared.u32(count), fwd: shared.u8(count), sign: shared.u32(count), banned: [] };
+  const g: Graph = { n: N, e: count, lat: shared.f64(N), lon: shared.f64(N), signal: shared.u8(N), roads: shared.u8(N), level: shared.u8(N), from: shared.u32(count), to: shared.u32(count), len: shared.u32(count), speed: shared.u8(count), limit: shared.u8(count), cls: shared.u8(count), use: shared.u8(count), round: shared.u8(count), headS: shared.u8(count), headE: shared.u8(count), armS: shared.u8(count), armE: shared.u8(count), mask: shared.u8(count), tile: shared.u16(count), info: shared.u32(count), fwd: shared.u8(count), sign: shared.u32(count), banned: [] };
   g.lat.set(lat); g.lon.set(lon); g.signal.set(signal); g.roads.set(roads); at = 0; const ok = new Uint8Array(count);
   tiles.forEach((t, ti) => {
     const b = t.b, nb = base.get(t.key)!, owner = new Uint32Array(t.edges);
@@ -90,6 +90,7 @@ export function load(root: string): { g: Graph; tiles: Tile[] } {
       if (!pick[at]) continue; const id = edgeId[at], u = owner[k], v = gid(b, o); if (v < 0 || !access[u] || !access[v]) continue; ok[id] = 1;
       const hi1 = b.readUInt32LE(o + 4), lo2 = b.readUInt32LE(o + 8), lo3 = b.readUInt32LE(o + 16), hi3 = b.readUInt32LE(o + 20), hi4 = b.readUInt32LE(o + 28), hi5 = b.readUInt32LE(o + 36), hi6 = b.readUInt32LE(o + 44);
       g.from[id] = same[u]; g.to[id] = same[v]; g.mask[id] = (hi1 >>> 14) & 255; g.fwd[id] = (hi1 >>> 29) & 1; g.info[id] = lo2 & 0x1ffffff; g.tile[id] = ti;
+      const posted = b.readUInt8(t.infoAt + g.info[id] + 6); g.limit[id] = posted < 200 ? posted : 0;
       g.speed[id] = Math.max(5, Math.min(140, lo3 & 255)); g.use[id] = (hi3 >>> 8) & 63; g.cls[id] = (hi3 >>> 22) & 7; g.round[id] = (hi3 >>> 29) & 1; g.len[id] = hi5 & 0xffffff;
       const s = hi6 & 127, e = (hi6 >>> 7) & 127; g.armS[id] = Math.min(7, s); g.armE[id] = Math.min(7, e); g.headS[id] = heads[u * 8 + Math.min(7, s)]; g.headE[id] = heads[v * 8 + Math.min(7, e)];
       g.sign[id] = (hi4 >>> 15) & 1 ? k + 1 : 0;

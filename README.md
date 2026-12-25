@@ -24,6 +24,8 @@ npm install && npm run build
 npm start                      # http://127.0.0.1:8787
 ```
 
+Every push to `main` is tested and published to [waymao.github.io/Tollwise](https://waymao.github.io/Tollwise/) by GitHub Actions (`.github/workflows/deploy.yml`).
+
 There is no server to run: `dist/` is a folder of static files. Copy it to any web host, including a subfolder. It has to be served over http(s), because browsers block background threads on pages opened straight from disk. Use https if you can: browsers only keep the road map between visits on https or localhost.
 
 `npm run dev` starts a hot-reloading copy and `npm test` checks the rates and routes. `PORT` and `HOST` change where `npm start` listens. Use a browser from 2023 or later.
@@ -54,7 +56,7 @@ Sources: [MTA](https://www.mta.info/fares-tolls/tolls/vehicle-types/cars), [Port
 
 ### Known limits
 
-- **No live traffic.** Times assume free-flowing roads.
+- **No live traffic.** Times assume free-flowing roads: posted limits on highways, plus a wait at each traffic light, and typical averages on city streets (`tools/roads/speeds.ts`). When two crossings come out within a few minutes at the same toll, the app shows both.
 - **NJ 2027 tolls are estimates** (2026 plus the approved 3%). Replace them when NJTA posts its table on January 1.
 - **MTA's proposed March 2027 increase** (about 4%) is not adopted, so it is not applied. The app says so for those dates.
 - **Holidays** use regular weekday hours. The published schedules don't mention holidays.

@@ -111,7 +111,7 @@ function Card({ o, fast, on, badges, onSelect, onHover, departMs, from, to, hour
     <li ref={ref} className={'card' + (on ? ' on' : '')} onMouseEnter={() => onHover(o.id)} onMouseLeave={() => onHover(null)}>
       <button className="head" aria-expanded={on} onClick={onSelect}>
         <span className="time">{dur(o.seconds)}</span><span className="toll">{r.cents || !r.unknown ? money(r.cents) : 'Toll'}{r.unknown && r.cents ? '+' : ''}</span>
-        <span className="name">{o.name}</span><span className="diff">{o === fast ? '' : `${slower > 0 ? `${dur(slower * 60)} longer` : 'Same time'}${saves > 0 ? `, saves ${money(saves)}` : ''}`}</span>
+        <span className="name">{o.name}</span><span className="diff">{o === fast ? '' : `${slower > 0 ? `${dur(slower * 60)} longer` : 'Same time'}${saves > 0 ? `, saves ${money(saves)}` : saves < 0 ? `, ${money(-saves)} more` : ', same toll'}`}</span>
         {badges.length > 0 && <span className="badges">{badges.map(b => <em key={b} className={b.startsWith('Best') ? 'best' : ''}>{b}</em>)}</span>}
       </button>
       {on && <div className="body">
