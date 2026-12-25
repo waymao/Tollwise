@@ -1,0 +1,10 @@
+node_modules
+dist
+valhalla
+data/raw
+data/osm
+data/build
+.env
+__pycache__
+*.log
+.DS_Store

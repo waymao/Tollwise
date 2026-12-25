@@ -1,0 +1,149 @@
+[
+ {
+  "name": "JFK Airport",
+  "alias": "jfk kennedy john f",
+  "detail": "New York, New York",
+  "lat": 40.6446,
+  "lon": -73.7826
+ },
+ {
+  "name": "LaGuardia Airport",
+  "alias": "lga la guardia",
+  "detail": "New York, New York",
+  "lat": 40.7747,
+  "lon": -73.872
+ },
+ {
+  "name": "Newark Liberty Airport",
+  "alias": "ewr newark international",
+  "detail": "Newark, New Jersey",
+  "lat": 40.6912,
+  "lon": -74.1815
+ },
+ {
+  "name": "Philadelphia Airport",
+  "alias": "phl international",
+  "detail": "Philadelphia, Pennsylvania",
+  "lat": 39.8765,
+  "lon": -75.2415
+ },
+ {
+  "name": "Times Square",
+  "alias": "42nd",
+  "detail": "New York, New York",
+  "lat": 40.758,
+  "lon": -73.9855
+ },
+ {
+  "name": "Penn Station",
+  "alias": "nyc new york moynihan",
+  "detail": "New York, New York",
+  "lat": 40.7514,
+  "lon": -73.995
+ },
+ {
+  "name": "Grand Central Terminal",
+  "alias": "station gct",
+  "detail": "New York, New York",
+  "lat": 40.7527,
+  "lon": -73.9772
+ },
+ {
+  "name": "World Trade Center",
+  "alias": "wtc one 9/11",
+  "detail": "New York, New York",
+  "lat": 40.7127,
+  "lon": -74.0134
+ },
+ {
+  "name": "Yankee Stadium",
+  "alias": "bronx",
+  "detail": "New York, New York",
+  "lat": 40.8296,
+  "lon": -73.9262
+ },
+ {
+  "name": "Citi Field",
+  "alias": "mets queens",
+  "detail": "New York, New York",
+  "lat": 40.7571,
+  "lon": -73.8458
+ },
+ {
+  "name": "MetLife Stadium",
+  "alias": "giants jets meadowlands",
+  "detail": "East Rutherford, New Jersey",
+  "lat": 40.8135,
+  "lon": -74.0745
+ },
+ {
+  "name": "Barclays Center",
+  "alias": "brooklyn nets",
+  "detail": "New York, New York",
+  "lat": 40.6826,
+  "lon": -73.9754
+ },
+ {
+  "name": "Madison Square Garden",
+  "alias": "msg knicks",
+  "detail": "New York, New York",
+  "lat": 40.7505,
+  "lon": -73.9934
+ },
+ {
+  "name": "Woodbury Common",
+  "alias": "outlets premium central valley",
+  "detail": "Woodbury, New York",
+  "lat": 41.3155,
+  "lon": -74.1255
+ },
+ {
+  "name": "American Dream",
+  "alias": "mall rutherford",
+  "detail": "East Rutherford, New Jersey",
+  "lat": 40.809,
+  "lon": -74.068
+ },
+ {
+  "name": "Princeton University",
+  "alias": "",
+  "detail": "Princeton, New Jersey",
+  "lat": 40.3431,
+  "lon": -74.6551
+ },
+ {
+  "name": "Independence Hall",
+  "alias": "philadelphia liberty bell",
+  "detail": "Philadelphia, Pennsylvania",
+  "lat": 39.9489,
+  "lon": -75.15
+ },
+ {
+  "name": "Atlantic City Boardwalk",
+  "alias": "ac casino",
+  "detail": "Atlantic City, New Jersey",
+  "lat": 39.3573,
+  "lon": -74.4237
+ },
+ {
+  "name": "Hersheypark",
+  "alias": "hershey",
+  "detail": "Derry Township, Pennsylvania",
+  "lat": 40.288,
+  "lon": -76.6547
+ },
+ {
+  "name": "Coney Island",
+  "alias": "luna park brooklyn",
+  "detail": "New York, New York",
+  "lat": 40.5749,
+  "lon": -73.9786
+ },
+ {
+  "name": "Port Authority Bus Terminal",
+  "alias": "",
+  "detail": "New York, New York",
+  "lat": 40.7569,
+  "lon": -73.9903
+ }
+]
