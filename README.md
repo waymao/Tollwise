@@ -10,6 +10,7 @@ Driving directions for NY, NJ, PA, CT and DE that weigh time against passenger-c
 - **Tolls by E-ZPass state**, departure time and whether your tag is mounted, itemized for each route
 - **Time against money:** say what an hour is worth to you and see which route wins
 - **Cheaper hours:** see how a route's toll changes with the hour you leave
+- **Recent trips and places** are remembered in your browser, and nowhere else
 - **Covers** MTA bridges and tunnels, Port Authority crossings, NYC congestion pricing, the NYS Thruway, the NJ Turnpike and Garden State Parkway, and the PA Turnpike
 
 Tollwise is not affiliated with any toll agency. Check the agency's own rates when the exact amount matters.

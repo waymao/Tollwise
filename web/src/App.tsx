@@ -8,6 +8,7 @@ import { HourStrip, Tradeoff } from './Charts.tsx';
 import { findRoutes, useLoaded, warm } from './engine.ts';
 import { MapView } from './Map.tsx';
 import { Rates } from './Rates.tsx';
+import { placesOf, remember, type Trip } from './recent.ts';
 import { SearchBox } from './Search.tsx';
 import { atDay, atTime, dur, miles, money, readHash, total, useMedia, useStored, writeHash } from './util.ts';
 
@@ -22,6 +23,7 @@ const TURN: Record<number, number> = { 9: 45, 10: 90, 11: 135, 12: 180, 13: 180,
 export function App() {
   const init = useMemo(readHash, []), [from, setFrom] = useState(init.from), [to, setTo] = useState(init.to);
   const [issuer, setIssuer] = useStored<Issuer>('issuer', 'NY'), [mounted, setMounted] = useStored('mounted', true), [paid, setPaid] = useState(false), [vot, setVot] = useStored('vot', 25);
+  const [trips, setTrips] = useStored<Trip[]>('trips', []), past = useMemo(() => placesOf(trips, [from, to]), [trips, from, to]), forget = () => setTrips([]);
   const [when, setWhen] = useState<string | null>(null), [now, setNow] = useState(Date.now), departMs = when ? fromLocal(when) : now;
   const [theme, setTheme] = useStored<'light' | 'dark'>('theme', document.documentElement.dataset.theme as 'light' | 'dark'), loaded = useLoaded(), wide = useMedia('(min-width: 861px)');
   const [res, setRes] = useState<RouteResponse | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [retry, setRetry] = useState(0);
@@ -37,7 +39,7 @@ export function App() {
     if (!from || !to) { setRes(null); setErr(''); setBusy(false); return; }
     let live = true; setBusy(true); setErr('');
     const t = setTimeout(() => findRoutes({ from: [from.lat, from.lon], to: [to.lat, to.lon], departMs, tag, opt })
-      .then(r => { if (live) { setRes(r); setPin(null); setHover(null); setBusy(false); } }, e => { if (live) { setErr(e.message); setRes(null); setBusy(false); } }), 60);
+      .then(r => { if (live) { setRes(r); setPin(null); setHover(null); setBusy(false); setTrips(remember(trips, from, to)); } }, e => { if (live) { setErr(e.message); setRes(null); setBusy(false); } }), 60);
     return () => { live = false; clearTimeout(t); };
   }, [from, to, tag, opt, departMs, retry]);
 
@@ -60,7 +62,7 @@ export function App() {
 
         <section className="trip" aria-label="Trip">
           <div className="ends">
-            <SearchBox label="From" value={from} onPick={setFrom} locate /><SearchBox label="To" value={to} onPick={setTo} />
+            <SearchBox label="From" value={from} onPick={setFrom} past={past} onForget={forget} locate /><SearchBox label="To" value={to} onPick={setTo} past={past} onForget={forget} />
             <button className="swap" aria-label="Swap start and destination" onClick={() => { setFrom(to); setTo(from); }} disabled={!from && !to}><svg viewBox="0 0 16 16"><path d="M5 13V3M2.5 5.5L5 3l2.5 2.5M11 3v10M8.5 10.5L11 13l2.5-2.5" /></svg></button>
           </div>
           <div className="pair">
@@ -74,7 +76,7 @@ export function App() {
 
         <div className="results" aria-busy={busy} aria-live="polite">
           {err && <div className="notice bad"><p>{err}</p><button className="text" onClick={() => setRetry(n => n + 1)}>Try again</button></div>}
-          {!from || !to ? <Empty onPick={(a, b) => { setFrom(a); setTo(b); }} /> : busy && !options.length ? <div className="wait"><i /><i /><i /><p>{loaded < 1 ? `Downloading the road map (${Math.round(loaded * 100)}%). This only happens once.` : 'Comparing toll and toll-free routes…'}</p></div> : null}
+          {!from || !to ? <Empty trips={trips} onForget={forget} onPick={(a, b) => { setFrom(a); setTo(b); }} /> : busy && !options.length ? <div className="wait"><i /><i /><i /><p>{loaded < 1 ? `Downloading the road map (${Math.round(loaded * 100)}%). This only happens once.` : 'Comparing toll and toll-free routes…'}</p></div> : null}
           {from && to && sel && best && <div className={busy ? 'stale' : ''}>
             <section className="value">
               <label htmlFor="vot">What’s an hour of your time worth?<output>${vot}</output></label>
@@ -97,8 +99,11 @@ export function App() {
   );
 }
 
-function Empty({ onPick }: { onPick: (a: Place, b: Place) => void }) {
-  return <section className="empty"><h2>Pick a start and a destination</h2><p>Type an address or click the map. You’ll see each worthwhile route with its exact tolls, from the fastest to the cheapest.</p><ul>{EXAMPLES.map(([a, b]) => <li key={a.name}><button onClick={() => onPick(a, b)}><b>{a.name}</b><span>to {b.name}</span></button></li>)}</ul></section>;
+function Empty({ trips, onForget, onPick }: { trips: Trip[]; onForget: () => void; onPick: (a: Place, b: Place) => void }) {
+  const list = trips.length ? trips.slice(0, 6).map(t => [t.from, t.to]) : EXAMPLES;
+  return <section className="empty"><h2>Pick a start and a destination</h2><p>Type an address or click the map. You’ll see each worthwhile route with its exact tolls, from the fastest to the cheapest.</p>
+    {trips.length > 0 && <div className="sub"><h3>Recent trips</h3><button className="text" onClick={onForget}>Clear</button></div>}
+    <ul>{list.map(([a, b], i) => <li key={i}><button onClick={() => onPick(a, b)}><b>{a.name}</b><span>to {b.name}</span></button></li>)}</ul></section>;
 }
 
 /** The routes worth deciding between: the fastest, then those that cost least once time is counted. A picked route always stays. */
