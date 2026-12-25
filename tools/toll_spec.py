@@ -100,6 +100,7 @@ POINTS = [
  ('ny.newrochelle', 'nysta', 'New Rochelle Toll Barrier', 40.9268, -73.7699, r'New England Thruway', 45),
  ('ny.sgi', 'nysta', 'South Grand Island Bridge', 42.9985, -78.9369, r'South Grand Island|Niagara Thruway', 315),
  ('ny.ngi', 'nysta', 'North Grand Island Bridge', 43.0690, -78.9907, r'Niagara Thruway|Niagara Expressway', 180),
+ ('ny.spring', 'nysta', 'Spring Valley Toll Barrier', 41.0984, -74.0546, r'New York State Thruway', 310),   # trucks only
  # New York State Bridge Authority (tolled eastbound)
  ('nysba.bear', 'nysba', 'Bear Mountain Bridge', 41.3199, -73.9820, r'Bear Mountain Bridge', 90),
  ('nysba.newburgh', 'nysba', 'Newburgh–Beacon Bridge', 41.5195, -73.9990, r'Newburgh', 105),
@@ -127,6 +128,8 @@ POINTS = [
  ('x.delmem', 'other', 'Delaware Memorial Bridge', 39.6890, -75.5190, r'Delaware Memorial', 293),
  ('x.de95', 'other', 'Delaware Turnpike (I-95)', 39.6456, -75.7622, r'Delaware Turnpike|Kennedy Memorial', None),
  ('x.de1n', 'other', 'Delaware Route 1', 39.5255, -75.6508, r'Korean War', None),
+ ('x.de1s', 'other', 'Delaware Route 1 (Dover)', 39.1849, -75.5147, r'Korean War', None),
+ ('x.us301', 'other', 'US-301 (Delaware)', 39.4327, -75.7599, r'First Responders', None),
  ('x.ace1', 'other', 'Atlantic City Expressway (Egg Harbor)', 39.5151, -74.6884, r'Atlantic City Expressway', None),
  ('x.ace2', 'other', 'Atlantic City Expressway (Pleasantville)', 39.4215, -74.5701, r'Atlantic City Expressway', None),
 ]
@@ -140,6 +143,8 @@ GSP = [
  ('gsp.newgretna', 'New Gretna', '53.5', 39.61299, -74.42424, 40), ('gsp.greategg', 'Great Egg', '28.8', 39.30675, -74.61827, 200),
  ('gsp.capemay', 'Cape May', '19.4', 39.19375, -74.70967, 20),
 ]
+# Separate booths beside a mainline plaza: (plaza, OSM toll-node position). Same toll, one gate each.
+GSP_SIDE = [('gsp.union', (40.70262, -74.24673)), ('gsp.bergen', (40.90888, -74.09585)), ('gsp.capemay', (39.19361, -74.71008)), ('gsp.barnegat', (39.77465, -74.2449))]
 GSP_RAMPS = [
  ('Paramus', '164.6', [(40.95784, -74.06653), (40.95998, -74.06549)]), ('Saddle Brook', '160.3', [(40.90545, -74.10023)]),
  ('Clifton', '156.1', [(40.87693, -74.16878), (40.87827, -74.16572)]), ('Passaic', '154.5', [(40.85029, -74.17513), (40.85237, -74.17448)]),

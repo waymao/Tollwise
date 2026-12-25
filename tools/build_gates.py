@@ -60,6 +60,7 @@ for p in POINTS:
     SPEC[-1] = (SPEC[-1][0], [m[0][1]] + [q for _, q in m[1:]], *SPEC[-1][2:])
 _gsp = [((x[0]+y[0])/2, (x[1]+y[1])/2) for w in mainline('Garden State Parkway') for x, y in zip(w['pts'], w['pts'][1:])]
 for g in GSP: SPEC.append((g[0], sorted((m for m in _gsp if d(m, g[3:5]) < 700), key=lambda m: d(m, g[3:5])), r'Garden State Parkway', g[5], 90))
+for i, p in GSP_SIDE: SPEC.append((f'{i}.side', [p], None, next(g[5] for g in GSP if g[0] == i), 22))
 _toll_nodes = [(n['lat'], n['lon']) for n in json.load(open(f'{ROOT}/data/osm/new-jersey.json'))['nodes'] if n['tags'].get('barrier') == 'toll_booth' or n['tags'].get('highway') == 'toll_gantry']
 _main_ids = [m for m in _gsp]
 def booths(pts, r=330):

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { fromLocal } from '../shared/clock.ts';
 import type { LatLon, TollItem } from '../shared/types.ts';
-import { NOON, NY, routes } from './roads.ts';
+import { engine, NOON, NY, routes } from './roads.ts';
 const drive = async (a: LatLon, b: LatLon, tag = NY, t = NOON): Promise<TollItem[]> => (await routes(a, b, tag, t))[0].receipt.items;
 /** [name, tolled-side start, far side, cents toward b, cents back, fixed-toll label] */
 const X: [string, LatLon, LatLon, number, number][] = [
@@ -19,6 +19,10 @@ describe('crossings', () => {
   it.each(X)('%s', async (name, a, b, there, back) => {
     const plain = (x: string) => x.replace(/[–-]/g, '-'), sum = (i: TollItem[]) => i.filter(x => plain(x.label) === plain(name)).map(x => x.cents), go = await drive(a, b), ret = await drive(b, a);
     expect(sum(go), `toward: ${go.map(i => i.label)}`).toEqual([there]); expect(sum(ret), `back: ${ret.map(i => i.label)}`).toEqual(back ? [back] : []);
+  });
+  it('charges the toll lanes beside the main Parkway plazas too', async () => {
+    const at = (g: string) => engine.planner.links.filter(l => l.points.includes(g)).length; for (const g of ['gsp.union.side', 'gsp.bergen.side', 'gsp.capemay.side']) expect(at(g), g).toBeGreaterThan(0);
+    const [o] = await routes([40.5576, -74.2846], [40.7065, -74.2360]); expect(o.receipt.items.map(i => i.label)).toEqual(['Union toll plaza']);   // Parkway north, then I-78 east
   });
   it('charges the zone once on the way in, and never on the way out or inside', async () => {
     const ues: LatLon = [40.7736, -73.9566], penn: LatLon = [40.7514, -73.995], soho: LatLon = [40.7233, -74.0003];

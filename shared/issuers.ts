@@ -6,7 +6,9 @@ export const ISSUERS: { id: Issuer; name: string; program: string }[] = [
   { id: 'NC', name: 'North Carolina', program: 'NC Quick Pass E-ZPass' }, { id: 'OH', name: 'Ohio', program: 'Ohio Turnpike E-ZPass' }, { id: 'RI', name: 'Rhode Island', program: 'E-ZPass RI' }, { id: 'VA', name: 'Virginia', program: 'E-ZPass Virginia' }, { id: 'WV', name: 'West Virginia', program: 'WV E-ZPass' },
 ];
 /** One line on what a tag gets you at each agency. */
-export function explain(id: Issuer): string {
+export function explain(id: Issuer, truck = false): string {
+  if (truck && id === 'NY') return 'Lowest rates at MTA, Port Authority and Thruway tolls, including the Port Authority’s overnight truck rate.';
+  if (truck && id === 'NJ') return 'E-ZPass rate at Port Authority crossings, including overnight, and off-peak on the NJ Turnpike. MTA and Thruway charge you the mail rate.';
   if (id === 'NONE') return 'You pay the mail, plate or cash rate everywhere.';
   if (id === 'NY') return 'Lowest rates at MTA, Port Authority and Thruway tolls. No off-peak discount on the NJ Turnpike.';
   if (id === 'NJ') return 'E-ZPass rate at Port Authority crossings and off-peak on the NJ Turnpike. MTA and Thruway charge you the mail rate.';

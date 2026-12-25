@@ -51,6 +51,12 @@ select, .pair input { width: 100%; height: 42px; padding: 3px 10px 0; border: 1p
 .explain { font-size: 13.5px; color: var(--ink2); text-wrap: pretty; }
 .check { display: flex; gap: 9px; align-items: center; font-size: 14px; cursor: pointer; } .check input { width: 17px; height: 17px; accent-color: var(--go); flex: none; margin-top: -2px; }
 
+/* Settings */
+.settings { border: 1px solid var(--line); border-radius: 12px; } .settings > button { width: 100%; display: flex; align-items: center; gap: 9px; padding: 10px 12px 8px; border-radius: 12px; } .settings > button:hover { background: var(--sub); } .settings svg { width: 17px; height: 17px; color: var(--ink2); flex: none; margin-top: -2px; }
+.settings b { font-weight: 650; } .settings > button span { flex: 1; text-align: right; color: var(--ink2); font-size: 14px; } .chev { transition: rotate .15s; } [aria-expanded='true'] > .chev { rotate: 180deg; }
+#settings { padding: 4px 12px 12px; display: grid; gap: 10px; } .field { display: grid; gap: 3px; font-size: 13.5px; color: var(--ink2); }
+.legal { margin: 18px 20px 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink2); text-wrap: pretty; } .legal b { color: var(--ink); font-weight: 650; } .legal button { color: var(--go); font-weight: 650; }
+
 /* Results */
 .value { padding: 16px 20px 6px; }
 .value > label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 650; } .value output { font: 600 19px var(--mono); }

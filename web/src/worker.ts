@@ -1,5 +1,6 @@
 import { Engine, RouteError, type Request } from '../../engine/index.ts';
 import type { LatLon, RouteResponse } from '../../shared/types.ts';
+import { loadTruckRates } from './trucks.ts';
 
 declare const __ROADS__: { id: string; bytes: number };
 export type Ask = { base: string } | { id: number; route: Request } | { warm: LatLon };
@@ -27,7 +28,7 @@ onmessage = ({ data: m }: MessageEvent<Ask>) => {
   newest = m.id;
   line = line.then(async () => {
     if (m.id !== newest) return tell({ id: m.id, stale: true });
-    try { tell({ id: m.id, done: await (await open()).route(m.route) }); }
+    try { const e = await open(); if (m.route.tag.truck) await loadTruckRates().catch(() => { throw new Offline(); }); tell({ id: m.id, done: await e.route(m.route) }); }
     catch (e) { if (!(e instanceof RouteError || e instanceof Offline)) console.error(e); tell({ id: m.id, error: e instanceof RouteError ? e.message : e instanceof Offline ? 'Couldn’t download the road map. Check your connection.' : 'Something went wrong while working out this route.' }); }
   });
 };

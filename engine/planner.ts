@@ -1,4 +1,4 @@
-import { peak, wall, type Wall } from '../shared/clock.ts';
+import { night, peak, step, wall, type Wall } from '../shared/clock.ts';
 import { CORRIDORS, crossings, flat, heading, isNone, isTolled, njTurnpike, NY_POINT, pointInZone, POINTS, tripPrice, TUNNEL, UNKNOWN_CENTS, zoneEntry, type Hit, type Link as Stretch } from '../shared/tolls.ts';
 import type { LatLon, Tag, TollOptions } from '../shared/types.ts';
 import { Reader } from './codec.ts';
@@ -51,7 +51,7 @@ export class Planner {
   private keyOf(cid: string, a: string, b: string, nodes: string[], ids: string[]) { const k = `${cid}|${a}|${b}|${cid === 'njtp' && ids.length === 1 ? ids[0] : ''}`; let i = this.index.get(k); if (i === undefined) { i = this.keys.length; this.index.set(k, i); this.keys.push({ cid, a, b, nodes, ids }); } return i; }
   /** What every toll-road trip costs with this E-ZPass on this date, entering at or off peak. */
   private table(tag: Tag, w: Wall): Float64Array {
-    const p = tag.issuer === 'NJ' && !peak.njta(w), k = `${tag.issuer}|${w.date}|${p}`, hit = this.priced.get(k); if (hit) return hit;
+    const p = tag.issuer === 'NJ' && !peak.njta(w), k = `${tag.issuer}|${tag.truck ?? 0}|${w.date}|${p}`, hit = this.priced.get(k); if (hit) return hit;
     const t = Float64Array.from(this.keys, x => { const v = tripPrice(x.cid, x.a, x.b, x.nodes, x.ids, tag, w); return v.cls === 'Not included' ? UNKNOWN_CENTS : v.cents; });
     if (this.priced.size > 40) this.priced.clear(); this.priced.set(k, t); return t;
   }
@@ -61,11 +61,11 @@ export class Planner {
     interface Period { trips: Float64Array; point: (g: string) => number; zone: (tunnel: string | null) => number }
     const at: Period[] = [], periods = new Map<string, Period>();
     const period = (w: Wall): Period => {
-      const seen = new Map<string, number>(), crz = opt.crzPaidToday ? null : flat.crz(tag, w);
+      const seen = new Map<string, number>(), crz = opt.crzPaidToday && !tag.truck ? null : flat.crz(tag, w);
       const price = (g: string) => { const a = POINTS[g].agency; return a === 'mta' ? flat.mta(g, tag, w).cents : a === 'panynj' ? flat.panynj(tag, w).cents : a === 'nysta' ? flat.thruway(NY_POINT[g], tag, w).cents : a === 'gsp' ? flat.gsp(POINTS[g].mp!, tag, w).cents : a === 'njta' ? njTurnpike(g === 'nj.6a' ? '6A' : '19W', g === 'nj.6a' ? '6A' : '19W', tag, w)!.cents : a === 'other' ? UNKNOWN_CENTS : flat.simple(a as 'nysba', tag, w).cents; };
       return { trips: this.table(tag, w), point: g => { let v = seen.get(g); if (v === undefined) seen.set(g, v = price(g)); return v; }, zone: t => (crz ? crz.cents - (crz.peak && t && !isNone(tag) ? crz.credit[TUNNEL[t]] : 0) : 0) };
     };
-    return (time: number) => { const m = Math.floor(time / 600); if (at[m]) return at[m]; const w = wall(departMs + m * 60000), k = `${w.date}${peak.njta(w)}${peak.panynj(w)}${peak.crz(w)}`; let p = periods.get(k); if (!p) periods.set(k, p = period(w)); return at[m] = p; };
+    return (time: number) => { const m = Math.floor(time / 600); if (at[m]) return at[m]; const w = wall(departMs + m * 60000), k = `${w.date}${peak.njta(w)}${peak.panynj(w)}${peak.crz(w)}${tag.truck ? `${night(w)}${step.cuomo(w)}${step.spring(w)}` : ''}`; let p = periods.get(k); if (!p) periods.set(k, p = period(w)); return at[m] = p; };
   }
   /** Least time from the start of each link to the finish, tolls ignored: no real drive can beat it, so it prunes the search. */
   bounds(reach: Reach): Float64Array {

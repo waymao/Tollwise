@@ -4,6 +4,7 @@ import { wall } from '../shared/clock.ts';
 import { decode, encode } from '../shared/polyline.ts';
 import { CORRIDORS, priceRoute, quote, type Meets } from '../shared/tolls.ts';
 import type { LatLon, Tag } from '../shared/types.ts';
+import { recommend, shortlist } from '../web/src/util.ts';
 import { engine, NOON, NY, routes } from './roads.ts';
 const P: Record<string, LatLon> = { newark: [40.7357, -74.1724], midtown: [40.7527, -73.9772], princeton: [40.35, -74.659], jfk: [40.6446, -73.7826], philly: [39.9526, -75.1652], pitt: [40.4406, -79.9959], si: [40.5795, -74.1502], wp: [41.034, -73.7629], albany: [42.6526, -73.7562], buffalo: [42.8864, -78.8784] };
 const TRIPS = [['newark', 'midtown'], ['princeton', 'jfk'], ['si', 'wp'], ['philly', 'pitt'], ['albany', 'buffalo']];
@@ -31,6 +32,12 @@ describe('route search', () => {
     const o = await routes([40.3431, -74.6551], P.midtown), pike = o.find(x => x.receipt.items.some(i => i.agency === 'njta')), free = o.filter(x => x.receipt.items.every(i => i.agency !== 'njta') && x.receipt.items.some(i => i.agency === 'panynj'));
     expect(pike!.receipt.cents - free[0].receipt.cents).toBeGreaterThan(900); expect(free[0].seconds - pike!.seconds).toBeLessThan(900);
     expect(new Set(free.flatMap(x => x.receipt.items.filter(i => i.agency === 'panynj').map(i => i.label)))).toEqual(new Set(['Lincoln Tunnel', 'Holland Tunnel']));
+  });
+  it('sends Long Island to Philadelphia over Staten Island, whatever the tag', async () => {
+    for (const issuer of ['NY', 'NJ', 'PA', 'NONE'] as const) for (const from of [[40.7268, -73.6343], [40.7596, -73.8303], [40.8007, -73.7285]] as LatLon[]) {
+      const o = await routes(from, P.philly, { issuer, mounted: true }), best = recommend(o, 25)!; expect(best.receipt.items.map(i => i.label), `${issuer} from ${from}`).toContain('Verrazzano-Narrows Bridge');
+      expect(shortlist(o, 25, null)[0].receipt.items.map(i => i.label)).toContain('New Jersey Turnpike');
+    }
   });
   it('stays free when both ends are inside the congestion zone', async () => { expect((await routes([40.7514, -73.995], [40.7233, -74.0003])).at(-1)!.receipt.cents).toBe(0); });
   it('handles two places on the same street', async () => { const [o] = await routes([40.7575, -73.9857], [40.7580, -73.9854]); expect(o.miles).toBeLessThan(1); expect(o.steps.length).toBeGreaterThan(1); });

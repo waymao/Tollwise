@@ -8,6 +8,15 @@ const ny = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', {
 const clock = ny({ hour: 'numeric', minute: '2-digit' }), day = ny({ weekday: 'short', month: 'short', day: 'numeric' }), full = ny({ month: 'short', day: 'numeric', year: 'numeric' });
 export const atTime = (ms: number) => clock.format(ms), atDay = (ms: number) => day.format(ms), atDate = (ms: number) => full.format(ms);
 export const total = (o: RouteOption, vot: number) => o.receipt.cents + UNKNOWN_CENTS * o.receipt.items.filter(i => i.unknown).length + o.seconds / 36 * vot;
+/** The route to recommend: the lowest total, or a faster one when the difference is a toss-up. Times are only estimates, so 3% either way, up to $2.50, decides nothing. */
+export function recommend(all: RouteOption[], vot: number): RouteOption | null {
+  const low = Math.min(...all.map(o => total(o, vot))); return all.filter(o => total(o, vot) <= low + Math.min(low * .03, 250)).sort((a, b) => a.seconds - b.seconds)[0] ?? null;
+}
+/** The routes worth deciding between: the fastest, the recommended one, then those that cost least once time is counted. A picked route always stays. */
+export function shortlist(all: RouteOption[], vot: number, pin: string | null, max = 3): RouteOption[] {
+  const keep = new Set(all.slice(0, 1)), best = recommend(all, vot); if (best) keep.add(best); for (const o of [...all].sort((a, b) => total(a, vot) - total(b, vot))) if (keep.size < max) keep.add(o);
+  const p = all.find(o => o.id === pin); if (p) keep.add(p); return [...keep];
+}
 export function useStored<T>(key: string, init: T): [T, (v: T) => void] {
   const [v, set] = useState<T>(() => { try { const s = localStorage.getItem('tw.' + key); return s === null ? init : JSON.parse(s); } catch { return init; } });
   return [v, (x: T) => { set(x); try { localStorage.setItem('tw.' + key, JSON.stringify(x)); } catch { /* private window */ } }];

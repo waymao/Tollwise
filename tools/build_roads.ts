@@ -2,7 +2,7 @@
 //   node tools/build_roads.ts [tile folder] [output folder]
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { FINE, RAMP, ROUND, SERVICE, stepOf, Writer, writeRoads, type Roads } from '../engine/codec.ts';
+import { FINE, FORMAT, RAMP, ROUND, SERVICE, stepOf, Writer, writeRoads, type Roads } from '../engine/codec.ts';
 import { SIGNAL, turnAngle, turnSeconds } from '../engine/turns.ts';
 import { crossings, isTolled, tollCells, zoneEntry, pointInZone } from '../shared/tolls.ts';
 import type { LatLon } from '../shared/types.ts';
@@ -46,6 +46,12 @@ let out = star(g.from, alive);
   const f = flood(out, g.to), b = flood(into, g.from); let gone = 0; for (let e = 0; e < E; e++) if (alive[e] && !(f[g.from[e]] && b[g.from[e]] && f[g.to[e]] && b[g.to[e]])) alive[e] = 0, gone++;
   out = star(g.from, alive); log(`${gone} edges on islands dropped, ${out.list.length} left`);
 }
+// The same for trucks: a street boxed in by truck bans is no use to one, so close it and let trips start from the nearest road that isn't.
+for (const bit of [0, 2]) {
+  const fits = Uint8Array.from(alive, (a, e) => (a && ((g.truck[e] >> bit) & 3) < 2 ? 1 : 0)), away = star(g.from, fits), into = star(g.to, fits), hub = (() => { let b = 0, d = 9; for (let u = 0; u < N; u++) { const x = Math.hypot(g.lat[u] - 40.8517, g.lon[u] + 73.9527); if (x < d && away.at[u + 1] > away.at[u] && into.at[u + 1] > into.at[u]) d = x, b = u; } return b; })();
+  const flood = (s: typeof out, far: Uint32Array) => { const seen = new Uint8Array(N), q = [hub]; seen[hub] = 1; while (q.length) { const u = q.pop()!; for (let i = s.at[u]; i < s.at[u + 1]; i++) { const v = far[s.list[i]]; if (!seen[v]) seen[v] = 1, q.push(v); } } return seen; }, f = flood(away, g.to), b = flood(into, g.from);
+  let shut = 0; for (let e = 0; e < E; e++) if (fits[e] && !(f[g.from[e]] && b[g.from[e]] && f[g.to[e]] && b[g.to[e]])) g.truck[e] |= 2 << bit, g.truck[e] &= ~(1 << bit), shut++; if (shut > E * .1) throw new Error('Trucks are cut off from most roads'); log(`${shut} edges boxed in by truck bans (${bit ? 'large' : 'small'} trucks)`);
+}
 const opp = new Int32Array(E).fill(-1);
 for (let e = 0; e < E; e++) if (alive[e]) { const v = g.to[e]; for (let i = out.at[v]; i < out.at[v + 1]; i++) { const f = out.list[i]; if (g.to[f] === g.from[e] && g.armS[f] === g.armE[e] && g.armE[f] === g.armS[e] && Math.abs(g.len[f] - g.len[e]) < 3) { opp[e] = f; break; } } }
 
@@ -80,7 +86,7 @@ function build(use: Uint8Array, unit: number, slack: number, order: (u: number) 
     list.forEach(x => { ref[x] = k * 2; if (back) ref[opp[x]] = k * 2 + 1; }); chains.push({ list, back });
   }
   const m = chains.length, U = () => new Uint32Array(m), B = () => new Uint8Array(m), names = new Map([['', 0]]), signs = new Map([['', 0]]), idx = (t: Map<string, number>, s: string) => t.get(s) ?? (t.set(s, t.size), t.size - 1);
-  const r: Roads = { unit, nodes: ids.length, lat: Int32Array.from(ids, u => Math.round(g.lat[u] * unit)), lon: Int32Array.from(ids, u => Math.round(g.lon[u] * unit)), flags: Uint8Array.from(ids, u => (g.signal[u] ? 1 : 0) | (g.roads[u] > 2 ? 2 : 0) | (n2[u] < 0 ? 4 : 0)), core: new Int32Array(0), gid: new Uint32Array(0), count: m, a: U(), b: U(), dirs: B(), tab: U(), tba: U(), len: U(), kind: B(), arms: B(), headA: B(), headB: B(), maskA: B(), maskB: B(), name: U(), signAB: U(), signBA: U(), shape: new Uint32Array(m + 1), blob: new Uint8Array(0), names: [], signs: [], bans: new Uint32Array(0) };
+  const r: Roads = { unit, nodes: ids.length, lat: Int32Array.from(ids, u => Math.round(g.lat[u] * unit)), lon: Int32Array.from(ids, u => Math.round(g.lon[u] * unit)), flags: Uint8Array.from(ids, u => (g.signal[u] ? 1 : 0) | (g.roads[u] > 2 ? 2 : 0) | (n2[u] < 0 ? 4 : 0)), core: new Int32Array(0), gid: new Uint32Array(0), count: m, a: U(), b: U(), dirs: B(), truck: B(), tab: U(), tba: U(), len: U(), kind: B(), arms: B(), headA: B(), headB: B(), maskA: B(), maskB: B(), name: U(), signAB: U(), signBA: U(), shape: new Uint32Array(m + 1), blob: new Uint8Array(0), names: [], signs: [], bans: new Uint32Array(0) };
   const time = (list: number[]) => { let s = 0; list.forEach((e, i) => { s += g.len[e] * 3.6 / g.speed[e] + wait[e]; if (i) { const x = g.from[e], p = list[i - 1]; s += (g.signal[x] ? SIGNAL / 10 : 0) + (g.roads[x] > 2 ? turnSeconds(turnAngle(g.headE[p], g.headS[e])) : 0); } }); return Math.max(1, Math.round(s * 10)); };
   const sign = (e: number) => { if (!g.sign[e]) return 0; const s = tiles[g.tile[e]].signOf(g.sign[e] - 1), t = [s.exit.slice(0, 1), s.onto.slice(0, 2), s.toward.slice(0, 2)].map(x => x.join('/')); return t.some(Boolean) ? idx(signs, t.join('|')) : 0; };
   const w = new Writer(), lengths: number[] = [];
@@ -88,6 +94,7 @@ function build(use: Uint8Array, unit: number, slack: number, order: (u: number) 
     const e0 = list[0], eN = list.at(-1)!, rev = back ? list.map(x => opp[x]).reverse() : null, by = new Map<string, number>(), kinds = new Map<number, number>();
     r.a[i] = nodeOf[g.from[e0]]; r.b[i] = nodeOf[g.to[eN]]; r.dirs[i] = back ? 3 : 1; r.tab[i] = time(list); r.tba[i] = rev ? time(rev) : r.tab[i];
     let len = 0; for (const e of list) { len += g.len[e]; const nm = tiles[g.tile[e]].names(g.info[e]).slice(0, 3).map(x => x.text).join('/'), kd = g.cls[e] | (g.use[e] === 1 || g.use[e] === 2 ? RAMP : 0) | (g.round[e] ? ROUND : 0) | (g.use[e] === 11 ? SERVICE : 0); by.set(nm, (by.get(nm) ?? 0) + g.len[e] + 1); kinds.set(kd, (kinds.get(kd) ?? 0) + g.len[e] + 1); }
+    const worst = (l: number[]) => l.reduce((a, e) => Math.max(a & 3, g.truck[e] & 3) | Math.max(a & 12, g.truck[e] & 12), 0), p = worst(list), q0 = rev ? worst(rev) : 10; r.truck[i] = p & 3 | (q0 & 3) << 2 | (p & 12) << 2 | (q0 & 12) << 4;
     const top = <T>(q: Map<T, number>) => [...q].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
     r.len[i] = len; r.kind[i] = top(kinds) | (toll[e0] ? FINE : 0); r.name[i] = idx(names, top(by)); r.arms[i] = g.armS[e0] | g.armE[eN] << 4; r.headA[i] = g.headS[e0]; r.headB[i] = g.headE[eN]; r.maskB[i] = g.mask[eN]; r.maskA[i] = rev ? g.mask[rev.at(-1)!] : 0; r.signAB[i] = sign(e0); r.signBA[i] = rev ? sign(rev[0]) : 0;
     const pts: [number, number][] = []; for (const e of list) for (const p of shape(e)) { const q: [number, number] = [Math.round(p[0] * unit), Math.round(p[1] * unit)], l = pts.at(-1); if (!l || l[0] !== q[0] || l[1] !== q[1]) pts.push(q); }
@@ -122,7 +129,7 @@ rmSync(dst, { recursive: true, force: true }); mkdirSync(dst, { recursive: true 
 const save = (name: string, w: Writer) => { const z = gzipSync(w.done(), { level: 9 }); writeFileSync(`${dst}/${name}`, z); return z.length; };
 let C = writeCore();
 function writeCore() {
-  const c = build(core, 1e6, 5, u => morton(u, 0.0005)), w = new Writer(), links: number[] = []; w.u(1); writeRoads(w, c.r); for (let e = 0; e < E; e++) if (toll[e] && c.ref[e] >= 0) links.push(c.ref[e]);
+  const c = build(core, 1e6, 5, u => morton(u, 0.0005)), w = new Writer(), links: number[] = []; w.u(FORMAT); writeRoads(w, c.r); for (let e = 0; e < E; e++) if (toll[e] && c.ref[e] >= 0) links.push(c.ref[e]);
   links.sort((a, b) => a - b); w.u(links.length); let x = 0; for (const l of links) { w.u(l - x); x = l; } log(`core.bin ${(save('core.bin', w) / 1e6).toFixed(2)} MB, ${links.length} toll links`); return c;
 }
 
@@ -133,7 +140,7 @@ const L = build(local, 1e5, 3, u => cellOf(u) * 2 ** 32 + morton(u, 0.0001));
 const cells = new Map<number, { lo: number; hi: number; roads: number[] }>(), roadsOf = new Map<number, number[]>();
 writeTiles();
 { // Second pass: streets that long drives rely on join the core.
-  const found = await findCarriers(dst, [...roadsOf.keys()], 48, 6, 3000), chain = new Uint8Array(L.r.count); let c = 0; for (const [t, set] of found) for (const k of set) chain[roadsOf.get(t)![k]] = 1;
+  const chain = new Uint8Array(L.r.count); let c = 0; for (const v of [0, 1, 2] as const) for (const [t, set] of await findCarriers(dst, [...roadsOf.keys()], v ? 36 : 48, 6, 3000, v)) for (const k of set) chain[roadsOf.get(t)![k]] = 1;
   for (let e = 0; e < E; e++) if (L.ref[e] >= 0 && chain[L.ref[e] >> 1] && !core[e]) core[e] = 1, c++; log(`${c} street edges carry longer drives, added to the core`); C = writeCore(); writeTiles();
 }
 function writeTiles() {
@@ -149,9 +156,9 @@ function writeTiles() {
     const pick32 = (s: Uint32Array) => Uint32Array.from(roads, i => s[i]), pick8 = (s: Uint8Array) => Uint8Array.from(roads, i => s[i]), sh = new Uint32Array(m + 1); roads.forEach((i, k) => { sh[k + 1] = sh[k] + R.shape[i + 1] - R.shape[i]; });
     const blob = new Uint8Array(sh[m]); roads.forEach((i, k) => blob.set(R.blob.subarray(R.shape[i], R.shape[i + 1]), sh[k]));
     const bans: number[] = []; roads.forEach((i, k) => { for (const q of banOf.get(i) ?? []) bans.push(k * 2 + (R.bans[q] & 1), R.bans[q + 1], R.bans[q + 2]); });
-    const r: Roads = { unit: 1e5, nodes: all.length, lat: Int32Array.from(all, i => R.lat[i]), lon: Int32Array.from(all, i => R.lon[i]), flags: Uint8Array.from(all, i => R.flags[i]), core: Int32Array.from(all, i => { const k = C.nodeOf[L.first[i]]; return k === 0xffffffff ? -1 : k; }), gid: Uint32Array.from(all), count: m, a: Uint32Array.from(roads, i => node(R.a[i])), b: Uint32Array.from(roads, i => node(R.b[i])), dirs: pick8(R.dirs), tab: pick32(R.tab), tba: pick32(R.tba), len: pick32(R.len), kind: pick8(R.kind), arms: pick8(R.arms), headA: pick8(R.headA), headB: pick8(R.headB), maskA: pick8(R.maskA), maskB: pick8(R.maskB), name: Uint32Array.from(roads, i => sub(nm, R.name[i])), signAB: Uint32Array.from(roads, i => sub(sg, R.signAB[i])), signBA: Uint32Array.from(roads, i => sub(sg, R.signBA[i])), shape: sh, blob, names: [], signs: [], bans: Uint32Array.from(bans) };
+    const r: Roads = { unit: 1e5, nodes: all.length, lat: Int32Array.from(all, i => R.lat[i]), lon: Int32Array.from(all, i => R.lon[i]), flags: Uint8Array.from(all, i => R.flags[i]), core: Int32Array.from(all, i => { const k = C.nodeOf[L.first[i]]; return k === 0xffffffff ? -1 : k; }), gid: Uint32Array.from(all), count: m, a: Uint32Array.from(roads, i => node(R.a[i])), b: Uint32Array.from(roads, i => node(R.b[i])), dirs: pick8(R.dirs), truck: pick8(R.truck), tab: pick32(R.tab), tba: pick32(R.tba), len: pick32(R.len), kind: pick8(R.kind), arms: pick8(R.arms), headA: pick8(R.headA), headB: pick8(R.headB), maskA: pick8(R.maskA), maskB: pick8(R.maskB), name: Uint32Array.from(roads, i => sub(nm, R.name[i])), signAB: Uint32Array.from(roads, i => sub(sg, R.signAB[i])), signBA: Uint32Array.from(roads, i => sub(sg, R.signBA[i])), shape: sh, blob, names: [], signs: [], bans: Uint32Array.from(bans) };
     r.names = [...nm.keys()].map(k => R.names[k]); r.signs = [...sg.keys()].map(k => R.signs[k]);
-    const w = new Writer(); w.u(1); writeRoads(w, r, own, t.lo); roadsOf.set(c, roads); const s = save(`${c}.bin`, w); total += s; big = Math.max(big, s); index.push(String(c));
+    const w = new Writer(); w.u(FORMAT); writeRoads(w, r, own, t.lo); roadsOf.set(c, roads); const s = save(`${c}.bin`, w); total += s; big = Math.max(big, s); index.push(String(c));
   }
   writeFileSync(`${dst}/index.json`, JSON.stringify({ built: new Date().toISOString().slice(0, 10), grid: GRID, junctions: R.nodes, tiles: index.map(Number) }));
   log(`${index.length} local tiles, ${(total / 1e6).toFixed(1)} MB in all, largest ${(big / 1e3).toFixed(0)} kB`);

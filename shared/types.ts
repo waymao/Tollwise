@@ -1,7 +1,9 @@
 import type { Meets } from './tolls.ts';
 export type LatLon = [number, number];
 export type Issuer = 'NY' | 'NJ' | 'PA' | 'MA' | 'MD' | 'DE' | 'VA' | 'WV' | 'OH' | 'IN' | 'IL' | 'KY' | 'NC' | 'FL' | 'ME' | 'NH' | 'RI' | 'MN' | 'NONE';
-export interface Tag { issuer: Issuer; /** false = tag in the car but not mounted/read, so the plate is billed to the account */ mounted: boolean }
+/** Axles of a commercial truck with dual rear wheels; 6 means six or more. */
+export type Truck = 2 | 3 | 4 | 5 | 6;
+export interface Tag { issuer: Issuer; /** left out for passenger cars */ truck?: Truck; /** false = tag in the car but not mounted/read, so the plate is billed to the account */ mounted: boolean }
 export interface TollOptions { crzPaidToday: boolean }
 export type AgencyId = 'mta' | 'panynj' | 'crz' | 'njta' | 'gsp' | 'nysta' | 'ptc' | 'nysba' | 'drjtbc' | 'drpa' | 'other';
 export interface TollItem {
@@ -16,5 +18,5 @@ export interface RouteOption {
   id: string; name: string; seconds: number; miles: number; shape: string; receipt: Receipt; steps: Step[]; bbox: [number, number, number, number];
   /** where the drive meets each toll, to price it again for another hour or E-ZPass */ meets: Meets;
 }
-export interface RouteResponse { options: RouteOption[]; /** time taken to work them out */ ms: number }
+export interface RouteResponse { options: RouteOption[]; /** time taken to work them out */ ms: number; /** metres from the start and from the destination to the nearest road this vehicle can use */ gap: [number, number] }
 export interface Place { name: string; detail: string; lat: number; lon: number }
