@@ -25,11 +25,12 @@ export function App() {
   const [when, setWhen] = useState<string | null>(null), [now, setNow] = useState(Date.now), departMs = when ? fromLocal(when) : now;
   const [theme, setTheme] = useStored<'light' | 'dark'>('theme', document.documentElement.dataset.theme as 'light' | 'dark'), loaded = useLoaded(), wide = useMedia('(min-width: 861px)');
   const [res, setRes] = useState<RouteResponse | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [retry, setRetry] = useState(0);
-  const [pin, setPin] = useState<string | null>(null), [hover, setHover] = useState<string | null>(null), [rates, setRates] = useState(false), [focus, setFocus] = useState<[number, number] | null>(null);
+  const [pin, setPin] = useState<string | null>(null), [hover, setHover] = useState<string | null>(null), [rates, setRates] = useState(false), [more, setMore] = useState(false), [focus, setFocus] = useState<[number, number] | null>(null);
   const tag = useMemo(() => ({ issuer, mounted }), [issuer, mounted]), opt = useMemo(() => ({ crzPaidToday: paid }), [paid]);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   useEffect(() => writeHash(from, to), [from, to]);
+  useEffect(() => setMore(false), [from, to]);
   useEffect(() => { for (const p of [from, to]) if (p) warm([p.lat, p.lon]); }, [from, to]);
   useEffect(() => { const t = setInterval(() => { if (!when) setNow(Date.now()); }, 300e3); return () => clearInterval(t); }, [when]);
   useEffect(() => {
@@ -40,9 +41,10 @@ export function App() {
     return () => { live = false; clearTimeout(t); };
   }, [from, to, tag, opt, departMs, retry]);
 
-  const options = useMemo(() => res?.options ?? [], [res]);
+  const every = useMemo(() => res?.options ?? [], [res]), few = shortlist(every, vot, pin).map(o => o.id).join(), shown = more ? every.map(o => o.id).join() : few;
+  const options = useMemo(() => every.filter(o => shown.split(',').includes(o.id)), [every, shown]), extra = every.length - few.split(',').length;   // keeps its identity while the same routes are listed, so the map stays put
   const best = options.reduce<RouteOption | null>((a, b) => (!a || total(b, vot) < total(a, vot) ? b : a), null), sel = options.find(o => o.id === pin) ?? best;
-  const cheapest = options.reduce<RouteOption | null>((a, b) => (!a || b.receipt.cents < a.receipt.cents ? b : a), null);
+  const cheapest = every.reduce<RouteOption | null>((a, b) => (!a || b.receipt.cents < a.receipt.cents ? b : a), null);
   const notices = rateNotices(wall(departMs).date, options.map(o => o.receipt)), zone = options.some(o => o.receipt.items.some(i => i.agency === 'crz'));
   const place = (k: 'from' | 'to', p: Place) => (k === 'from' ? setFrom : setTo)(p);
 
@@ -84,6 +86,7 @@ export function App() {
               {options.map(o => <Card key={o.id} o={o} fast={options[0]} on={o === sel} badges={[o === best && `Best at $${vot}/hr`, o === options[0] && options.length > 1 && 'Fastest', o === cheapest && options.length > 1 && (o.receipt.cents || o.receipt.unknown ? 'Lowest toll' : 'No tolls')].filter(Boolean) as string[]} onSelect={() => setPin(o.id)} onHover={setHover} departMs={departMs} from={from} to={to} onFocus={setFocus}
                 hours={<HourStrip option={o} departMs={departMs} tag={tag} opt={opt} onPick={setWhen} />} />)}
             </ol>
+            {extra > 0 && <button className="text more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Show fewer routes' : `Show ${extra} more ${extra === 1 ? 'route' : 'routes'}`}</button>}
             {notices.map(n => <div key={n.kind} className="notice"><p>{n.text}</p></div>)}
             <p className="fine">Drive times assume free-flowing roads. They don’t include live traffic, so check it before you leave. Worked out on this device in {(res!.ms / 1000).toFixed(1)} seconds.</p>
           </div>}
@@ -96,6 +99,12 @@ export function App() {
 
 function Empty({ onPick }: { onPick: (a: Place, b: Place) => void }) {
   return <section className="empty"><h2>Pick a start and a destination</h2><p>Type an address or click the map. You’ll see each worthwhile route with its exact tolls, from the fastest to the cheapest.</p><ul>{EXAMPLES.map(([a, b]) => <li key={a.name}><button onClick={() => onPick(a, b)}><b>{a.name}</b><span>to {b.name}</span></button></li>)}</ul></section>;
+}
+
+/** The routes worth deciding between: the fastest, then those that cost least once time is counted. A picked route always stays. */
+function shortlist(all: RouteOption[], vot: number, pin: string | null, max = 3): RouteOption[] {
+  const keep = new Set(all.slice(0, 1)); for (const o of [...all].sort((a, b) => total(a, vot) - total(b, vot))) if (keep.size < max) keep.add(o);
+  const p = all.find(o => o.id === pin); if (p) keep.add(p); return [...keep];
 }
 
 function mapsLink(o: RouteOption, a: Place, b: Place) {
